@@ -614,7 +614,7 @@ function plot_classification_sources(
                 xformatter = last_row ? :auto : (_ -> ""),
                 xlabel = last_row ? L"\mathrm{Time}\,\,\mathrm{(s)}" : "",
                 ylabel = j == 1 ? label * " (nA)" : "",
-                title = i == 1 ? "Clip $(n)" : "",
+                title = i == 1 ? "Sample $(n)" : "",
                 titlefontsize = 10,
                 legend = false,
             )
