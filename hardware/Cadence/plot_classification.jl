@@ -449,6 +449,119 @@ function plot_classification_MC(
     return fig
 end
 
+"""
+Grid of output-current traces, one row per source (Monte Carlo, PVT, transient
+noise) and one column per clip, in the style of plot_classification_MC.
+Reads <data_dir>/<prefix>_all_logits_<n>.dat, <prefix>_all_time_<n>.dat and
+<prefix>_votes_<n>.dat; a missing file gives an empty panel.
+
+Opacity: each source has a different number of runs (200, 45, 5). The alpha of
+one trace is set so that N identical traces stack to the same opacity
+(core_opacity) in every panel: alpha = 1 - (1 - core_opacity)^(1/N).
+Then a fraction f of the runs on the same path always has opacity
+1 - (1 - core_opacity)^f, whatever N: 10 % of the runs look the same in every row.
+"""
+function plot_classification_sources(
+    clips::Vector{Int};
+    sources = [("Monte Carlo", "MC"), ("PVT", "PVT"), ("Transient noise", "noise")],
+    data_dir::String = "./Cadence_output",
+    save_path::String = "./Cadence_plots/classification_sources.png",
+    core_opacity::Float64 = 0.999,
+    headroom::Float64 = 0.35,
+    figsize::Tuple{Int,Int} = (450 * length(clips), 260 * length(sources))
+)
+    color_no  = myRedNeurIPS
+    color_yes = myGreenNeurIPS
+    font_cm = "Computer Modern"
+    n_rows = length(sources)
+
+    # Read every source once
+    data = Dict()
+    for (label, prefix) in sources, n in clips
+        file = joinpath(data_dir, "$(prefix)_all_logits_$(n).dat")
+        if isfile(file)
+            all_logits = readdlm(file)
+            all_times = readdlm(joinpath(data_dir, "$(prefix)_all_time_$(n).dat"))
+            votes = readdlm(joinpath(data_dir, "$(prefix)_votes_$(n).dat"))
+            runs = []
+            for k = 1 : length(votes)
+                t_k = Float64[x for x in all_times[k, :] if x != ""]
+                logits_k = Float64[x for x in all_logits[k, :] if x != ""]
+                push!(runs, (t_k, logits_k[1:2:end], logits_k[2:2:end]))
+            end
+            data[(prefix, n)] = (runs, votes)
+        end
+    end
+
+    # Same vertical scale for the three sources of a clip, so that their spreads compare
+    y_range = Dict()
+    for n in clips
+        lo, hi = Inf, -Inf
+        for (label, prefix) in sources
+            haskey(data, (prefix, n)) || continue
+            for (t, no, yes) in data[(prefix, n)][1]
+                lo = min(lo, minimum(no), minimum(yes))
+                hi = max(hi, maximum(no), maximum(yes))
+            end
+        end
+        pad = 0.05 * (hi - lo)
+        y_range[n] = (lo - pad, hi + pad)
+    end
+
+    panels = []
+    for (i, (label, prefix)) in enumerate(sources)
+        for (j, n) in enumerate(clips)
+            last_row = i == n_rows
+            y_lo, y_hi = y_range[n]
+            span = y_hi - y_lo
+            p = plot(
+                xlims = (0, 1),
+                ylims = (y_lo, y_hi + headroom * span),
+                xticks = [0, 0.2, 0.4, 0.6, 0.8, 1],
+                xformatter = last_row ? :auto : (_ -> ""),
+                xlabel = last_row ? L"\mathrm{Time}\,\,\mathrm{(s)}" : "",
+                ylabel = j == 1 ? label * " (nA)" : "",
+                title = i == 1 ? "Clip $(n)" : "",
+                titlefontsize = 10,
+                legend = false,
+            )
+            if haskey(data, (prefix, n))
+                runs, votes = data[(prefix, n)]
+                n_runs = length(votes)
+                alpha = 1 - (1 - core_opacity)^(1 / n_runs)
+                for (t_k, no_k, yes_k) in runs
+                    plot!(p, t_k, no_k, color=color_no, alpha=alpha, linewidth=0.5, label="")
+                    plot!(p, t_k, yes_k, color=color_yes, alpha=alpha, linewidth=0.5, label="")
+                end
+                hline!(p, [0], color=:gray50, linestyle=:dash, linewidth=0.8, label="")
+                annotate!(p, 0.02, y_hi + 0.5 * headroom * span,
+                    text("Yes: $(count(==(1), votes))/$(n_runs)", font_cm, 8, :left, :gray30))
+            else
+                annotate!(p, 0.5, (y_lo + y_hi) / 2, text("not simulated", font_cm, 8, :center, :gray50))
+            end
+            push!(panels, p)
+        end
+    end
+
+    # Legend in the headroom of the first panel (full opacity)
+    plot!(panels[1], [NaN], [NaN], color=color_no, linewidth=1.5, label=L"\mathrm{Class}\,\,{0}\,\,\mathrm{(No)}")
+    plot!(panels[1], [NaN], [NaN], color=color_yes, linewidth=1.5, label=L"\mathrm{Class}\,\,{1}\,\,\mathrm{(Yes)}")
+    plot!(panels[1], legend=:topright, legendfontsize=7)
+
+    fig = plot(panels...,
+        layout = grid(n_rows, length(clips)),
+        size = figsize,
+        left_margin = 12Plots.mm,
+        right_margin = 3Plots.mm,
+        top_margin = 3Plots.mm,
+        bottom_margin = 8Plots.mm,
+        dpi = 450,
+    )
+    savefig(fig, save_path)
+    println("✓ Figure saved to: $save_path")
+    return fig
+end
+
 # Example usage and main execution
 if abspath(PROGRAM_FILE) == @__FILE__
     # Demo with sample data
