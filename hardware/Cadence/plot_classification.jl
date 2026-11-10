@@ -450,6 +450,99 @@ function plot_classification_MC(
 end
 
 """
+    plot_classification_noise(
+        full_data_out1, full_data_out2, full_data_out3, full_data_out4,
+        full_data_pos1, full_data_pos2, full_data_pos3, full_data_pos4,
+        full_data_neg1, full_data_neg2, full_data_neg3, full_data_neg4;
+        w_class, n_mc, save_path, figsize
+    )
+
+Plot all noise samples overlaid + a panel showing the classification vote
+breakdown (% Yes vs % No) at each time step.
+"""
+function plot_classification_noise(
+    all_logits, all_times, votes;
+    w_class::Matrix{Float64} = [0.7664272785 0.6018738747 0.0906422287 0.0430877917;
+                                 0.0619407333 -0.7988973260 -0.6309837103 0.5674794912],
+    n_mc::Int = 200,
+    alpha::Float64 = 0.06,
+    save_path::String = "classification_MC.pdf",
+    figsize::Tuple{Int,Int} = (800, 400)
+)
+    n_valid = length(votes)
+    n_yes = count(==(1), votes)
+    n_no  = count(==(0), votes)
+    println("Valid MC samples: $n_valid / $n_mc")
+    println("Classification: $n_yes Yes, $n_no No")
+
+    # Colors
+    color_no  = myRedNeurIPS
+    color_yes = myGreenNeurIPS
+
+    # --- Panel 1: all noise logit traces overlaid ---
+    p1 = plot(
+        titleloc=:left,
+        ylabel=L"I_{yes}/I_{other}\,\,\mathrm{(nA)}",
+        xlabel=L"\mathrm{Time}\,\,\mathrm{(s)}",
+        xticks=[0, 0.2, 0.4, 0.6, 0.8, 1],
+        legend=:topright,
+    )
+    # Dummy series for legend (full opacity)
+    plot!(p1, [NaN], [NaN], color=color_no, linewidth=1.5, label=L"\mathrm{Class}\,\,{0}\,\,\mathrm{(No)}")
+    plot!(p1, [NaN], [NaN], color=color_yes, linewidth=1.5, label=L"\mathrm{Class}\,\,{1}\,\,\mathrm{(Yes)}")
+    for k = 1 : n_valid
+        t_k = all_times[k, :]
+        t_k = Float64[x for x in t_k if x != ""]
+
+        logits_k = all_logits[k, :]
+        logits_k = Float64[x for x in logits_k if x != ""]
+        logits1 = logits_k[1:2:end]
+        logits2 = logits_k[2:2:end]
+
+        plot!(p1, t_k, logits1,
+              color=color_no, alpha=alpha, linewidth=0.4, label="")
+        plot!(p1, t_k, logits2,
+              color=color_yes, alpha=alpha, linewidth=0.4, label="")
+    end
+    hline!(p1, [0], color=:gray50, linestyle=:dash, linewidth=0.8, label="")
+
+    # --- Panel 2: bar chart of final votes ---
+    p2 = bar(
+        [L"\mathrm{No}", L"\mathrm{Yes}"], [n_no, n_yes],
+        color=[color_no, color_yes],
+        ylabel=L"\mathrm{Noise}\,\,\mathrm{samples}",
+        titleloc=:left,
+        legend=false,
+        ylims=(0, n_valid * 1.15),
+        bar_width=0.5,
+    )
+    # annotate!(p2, 1, n_no + n_valid * 0.04,
+        # text(@sprintf("%d (%.1f%%)", n_no, 100 * n_no / n_valid), 10, :center))
+    # annotate!(p2, 2, n_yes + n_valid * 0.04,
+        # text(@sprintf("%d (%.1f%%)", n_yes, 100 * n_yes / n_valid), 10, :center))
+
+    # Combine
+    fig = plot(p1, p2,
+        layout=grid(2, 1),
+        size=figsize,
+        left_margin=5Plots.mm,
+        right_margin=5Plots.mm,
+        top_margin=2Plots.mm,
+        bottom_margin=3Plots.mm,
+        dpi=450,
+    )
+
+    # savefig(fig, save_path)
+    # println("✓ Figure saved to: $save_path")
+    png_path = replace(save_path, r"\.[^.]+$" => ".png")
+    savefig(fig, png_path)
+    println("✓ Figure saved to: $png_path")
+
+    # display(fig)
+    return fig
+end
+
+"""
 Grid of output-current traces, one row per source (Monte Carlo, PVT, transient
 noise) and one column per clip, in the style of plot_classification_MC.
 Reads <data_dir>/<prefix>_all_logits_<n>.dat, <prefix>_all_time_<n>.dat and
