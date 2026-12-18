@@ -29,7 +29,7 @@ import numpy as np
 _SHAKESPEARE_CACHE: Optional[dict] = None
 
 VOCAB_SIZE = 65
-_DATA_DIR = Path(__file__).parent.parent / "projects" / "anonymized_neurips2026" / "data" / "tinyshakespeare"
+_DATA_DIR = Path(__file__).parent.parent / "projects" / "anonymized_iclr_2027" / "data" / "tinyshakespeare"
 _DATA_PATH = _DATA_DIR / "input.txt"
 _DATA_URL = "https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt"
 
@@ -244,7 +244,7 @@ SHAKESPEARE_TASKS = {
 # ===========================================================================
 
 _FULL_SHAKESPEARE_CACHE: Optional[dict] = None
-_FULL_DATA_DIR  = Path(__file__).parent.parent / "projects" / "anonymized_neurips2026" / "data" / "fullshakespeare"
+_FULL_DATA_DIR  = Path(__file__).parent.parent / "projects" / "anonymized_iclr_2027" / "data" / "fullshakespeare"
 _FULL_DATA_PATH = _FULL_DATA_DIR / "input.txt"
 _FULL_DATA_URL  = "https://www.gutenberg.org/files/100/100-0.txt"
 
